@@ -4,7 +4,8 @@ public record DocumentUploadResponse(
         String fileName,
         long fileSize,
         String contentType,
-        int extractedCharacters,
+        int processedCharacters,
+        int chunkCount,
         String message
 ) {
 }
