@@ -6,6 +6,7 @@ public record DocumentUploadResponse(
         String contentType,
         int processedCharacters,
         int chunkCount,
+        int embeddingDimensions,
         String message
 ) {
 }
