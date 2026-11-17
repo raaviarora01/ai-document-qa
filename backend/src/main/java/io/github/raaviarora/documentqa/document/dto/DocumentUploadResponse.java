@@ -1,12 +1,10 @@
 package io.github.raaviarora.documentqa.document.dto;
 
 public record DocumentUploadResponse(
+        String documentId,
         String fileName,
-        long fileSize,
-        String contentType,
-        int processedCharacters,
         int chunkCount,
-        int embeddingDimensions,
+        int storedChunks,
         String message
 ) {
 }
