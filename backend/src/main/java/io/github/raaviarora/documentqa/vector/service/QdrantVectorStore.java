@@ -7,6 +7,11 @@ import static io.qdrant.client.ValueFactory.value;
 import static io.qdrant.client.VectorsFactory.vectors;
 
 import io.qdrant.client.grpc.Points;
+import io.qdrant.client.grpc.Common.Filter;
+import io.qdrant.client.grpc.Points.ScoredPoint;
+import io.qdrant.client.grpc.Points.SearchPoints;
+
+import java.util.concurrent.ExecutionException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 
+import static io.qdrant.client.ConditionFactory.matchKeyword;
 
 @Service
 public class QdrantVectorStore {
@@ -59,7 +65,7 @@ public class QdrantVectorStore {
                 .build();
 
         try{
-            // Wait for Qdrant to finish the write
+            // Wait for Qdrant to finish the write operation
             client.upsertAsync(collectionName, List.of(point), Duration.ofSeconds(30)).get();
         } catch (InterruptedException e){
             Thread.currentThread().interrupt();
@@ -67,6 +73,51 @@ public class QdrantVectorStore {
             throw new IllegalStateException("Vector storage interrupted", e);
         } catch (ExecutionException e){
             throw new IllegalStateException("Failed to store vector in Qdrant", e);
+        }
+    }
+
+    public List<ScoredPoint> searchSimilar(UUID documentId, List<Float> queryEmbedding, int topK) {
+
+        // Ensure query vector matches collection dimensions
+        if(queryEmbedding == null || queryEmbedding.size() != dimensions) {
+            throw new IllegalArgumentException("Invalid query embedding dimensions");
+        }
+
+        // Only search points belonging to this document.
+        Filter filter = Filter.newBuilder()
+                .addMust(
+                        matchKeyword(
+                                "documentId",
+                                documentId.toString()
+                        )
+                )
+                .build();
+
+        // Build the vector similarity search request
+        SearchPoints request = SearchPoints.newBuilder()
+                .setCollectionName(collectionName)
+                .addAllVector(queryEmbedding)
+                .setFilter(filter)
+                .setLimit(topK)
+                .setWithPayload(
+                        Points.WithPayloadSelector.newBuilder()
+                                .setEnable(true)
+                                .build()
+                )
+                .build();
+
+        try{
+            return client.searchAsync(request).get();
+        } catch (InterruptedException e){
+            Thread.currentThread().interrupt();
+
+            throw new IllegalStateException(
+                    "Qdrant search interrupted", e
+            );
+        } catch (ExecutionException e){
+            throw new IllegalStateException(
+                    "Qdrant similarity search failed", e
+            );
         }
     }
 }
