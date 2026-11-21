@@ -37,6 +37,7 @@ public class RetrievalService {
         List<SearchResult> results = matches.stream()
                 .map(point -> new SearchResult(
                         (int) point.getPayloadMap().get("chunkIndex").getIntegerValue(),
+                        (int) point.getPayloadMap().get("pageNumber").getIntegerValue(),
                         point.getPayloadMap().get("text").getStringValue(),
                         point.getScore()
                 )).toList();

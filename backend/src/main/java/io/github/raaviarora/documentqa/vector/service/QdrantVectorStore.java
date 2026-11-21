@@ -36,7 +36,7 @@ public class QdrantVectorStore {
         this.dimensions = dimensions;
     }
 
-    public void saveChunk(UUID documentId, int chunkIndex, String text, List<Float> embedding){
+    public void saveChunk(UUID documentId, int chunkIndex, int pageNumber, String text, List<Float> embedding){
         if(embedding == null || embedding.size() != dimensions) {
             throw new IllegalArgumentException("Invalid embedding dimensions");
         }
@@ -55,6 +55,7 @@ public class QdrantVectorStore {
         Map<String, JsonWithInt.Value> payload = Map.of(
                 "documentId", value(documentId.toString()),
                 "chunkIndex", value(chunkIndex),
+                "pageNumber", value(pageNumber),
                 "text", value(text)
         );
 
