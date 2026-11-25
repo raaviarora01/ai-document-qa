@@ -6,7 +6,6 @@ import io.github.raaviarora.documentqa.document.dto.DocumentUploadResponse;
 import io.github.raaviarora.documentqa.document.exception.InvalidDocumentException;
 import io.github.raaviarora.documentqa.document.extractor.DocumentTextExtractor;
 import io.github.raaviarora.documentqa.document.model.DocumentPage;
-import io.github.raaviarora.documentqa.document.processor.TextCleaner;
 import io.github.raaviarora.documentqa.embedding.service.EmbeddingService;
 import io.github.raaviarora.documentqa.vector.service.QdrantVectorStore;
 import org.springframework.stereotype.Service;
@@ -21,18 +20,15 @@ public class DocumentService {
     private final DocumentTextExtractor documentTextExtractor;
     private final EmbeddingService embeddingService;
     private final QdrantVectorStore qdrantVectorStore;
-    private final TextCleaner textCleaner;
     private final TextChunker textChunker;
 
     public DocumentService(
             DocumentTextExtractor documentTextExtractor, EmbeddingService embeddingService, QdrantVectorStore qdrantVectorStore,
-            TextCleaner textCleaner,
             TextChunker textChunker
     ){
         this.documentTextExtractor = documentTextExtractor;
         this.embeddingService = embeddingService;
         this.qdrantVectorStore = qdrantVectorStore;
-        this.textCleaner = textCleaner;
         this.textChunker = textChunker;
     }
 
