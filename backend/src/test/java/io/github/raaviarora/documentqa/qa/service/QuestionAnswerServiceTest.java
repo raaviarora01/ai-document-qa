@@ -31,10 +31,16 @@ public class QuestionAnswerServiceTest {
         retrievalService = mock(RetrievalService.class);
         generationService = mock(AnswerGenerationService.class);
 
+        RagPromptBuilder promptBuilder = new RagPromptBuilder();
+        ContextRelevanceFilter relevanceFilter = new ContextRelevanceFilter(0.65f);
+        CitationValidator citationValidator = new CitationValidator();
+
         questionAnswerService = new QuestionAnswerService(
                 retrievalService,
-                new RagPromptBuilder(),
+                promptBuilder,
                 generationService,
+                relevanceFilter,
+                citationValidator,
                 5
         );
     }

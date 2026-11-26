@@ -7,7 +7,10 @@ import io.github.raaviarora.documentqa.qa.dto.SourceReference;
 import io.github.raaviarora.documentqa.qa.prompt.RagPromptBuilder;
 import io.github.raaviarora.documentqa.retrieval.dto.SearchRequest;
 import io.github.raaviarora.documentqa.retrieval.dto.SearchResponse;
+import io.github.raaviarora.documentqa.retrieval.dto.SearchResult;
 import io.github.raaviarora.documentqa.retrieval.service.RetrievalService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -17,20 +20,28 @@ import java.util.stream.IntStream;
 @Service
 public class QuestionAnswerService {
 
+    private  static final Logger log = LoggerFactory.getLogger(QuestionAnswerService.class);
+
     private final RetrievalService retrievalService;
     private final RagPromptBuilder promptBuilder;
     private final AnswerGenerationService answerGenerationService;
+    private final ContextRelevanceFilter contextRelevanceFilter;
+    private final CitationValidator citationValidator;
     private final int defaultTopK;
 
     public QuestionAnswerService(
             RetrievalService retrievalService,
             RagPromptBuilder promptBuilder,
             AnswerGenerationService answerGenerationService,
-            @Value("${app.rag.default-top-k:5}") int defaultTopK
+            ContextRelevanceFilter contextRelevanceFilter,
+            CitationValidator citationValidator,
+            @Value("${app.rag.default-top-k:5") int defaultTopK
     ) {
         this.retrievalService = retrievalService;
         this.promptBuilder = promptBuilder;
         this.answerGenerationService = answerGenerationService;
+        this.contextRelevanceFilter = contextRelevanceFilter;
+        this.citationValidator = citationValidator;
         this.defaultTopK = defaultTopK;
     }
 
@@ -44,32 +55,20 @@ public class QuestionAnswerService {
 
         SearchResponse searchResponse = retrievalService.search(searchRequest);
 
-        // Step 3: Convert retrieved chunks into source references
-        List<SourceReference> sources = IntStream.range(0, searchResponse.results().size())
-                .mapToObj(i -> {
-                    var result = searchResponse.results().get(i);
+        // Step 3: Filter irrelevant chunks
+        List<SearchResult> relevantResults = contextRelevanceFilter.filter(searchResponse.results());
 
-                    return new SourceReference(
-                            i+1,
-                            result.chunkIndex(),
-                            result.pageNumber(),
-                            result.text(),
-                            result.score()
-                    );
-                })
-                .toList();
+        log.info("Document: {}, retrieved chunks: {}, relevant chunks: {}", request.documentId(), searchResponse.results().size(), relevantResults.size());
 
-        // Step 4: Handle documents with no retrieved chunks
-        if(sources.isEmpty()) {
-            return new AnswerResponse(
-                    request.documentId(),
-                    request.question(),
-                    "I couldn't find enough information in " +
-                            "the uploaded document to answer this question",
-                    0,
-                    List.of()
-            );
+        // Step 4: Handle insufficient context
+        if(relevantResults.isEmpty()) {
+            log.info("No relevant context found for document: {}", request.documentId());
+
+            return insufficientContextResponse(request);
         }
+
+        // Step 5: Create source references
+        List<SourceReference> sources = createSourceReferences(relevantResults);
 
         // Step 5: Build RAG prompt
         String prompt = promptBuilder.buildPrompt(request.question(), sources);
@@ -77,13 +76,55 @@ public class QuestionAnswerService {
         // Step 6: Generate answer using Gemini
         String answer = answerGenerationService.generateAnswer(prompt);
 
+        // Step 9: Check model's insufficient-context response
+        if(RagPromptBuilder.INSUFFICIENT_CONTEXT.equals(answer == null ? null : answer.trim())) {
+            return insufficientContextResponse(request);
+        }
+
+        // Step 10: Validate citations
+        if(!citationValidator.isValid(answer, sources)){
+            log.warn("Citation validation failed for document: {}", request.documentId());
+
+            return insufficientContextResponse(request);
+        }
+
+        // Step : Keep only cited sources
+        List<SourceReference> citedSources = citationValidator.getCitedSources(answer, sources);
+
         // Step 7: Return answer and supporting sources
         return new AnswerResponse(
                 request.documentId(),
                 request.question(),
                 answer,
-                sources.size(),
-                sources
+                citedSources.size(),
+                citedSources
         );
     }
+
+    private AnswerResponse insufficientContextResponse(AskQuestionRequest request) {
+        return new AnswerResponse(
+                request.documentId(),
+                request.question(),
+                RagPromptBuilder.INSUFFICIENT_CONTEXT,
+                0,
+                List.of()
+        );
+    }
+
+    private List<SourceReference> createSourceReferences(List<SearchResult> results) {
+        return IntStream.range(0, results.size())
+                .mapToObj(index -> {
+                    SearchResult result = results.get(index);
+
+                    return new SourceReference(
+                            index + 1,
+                            result.chunkIndex(),
+                            result.pageNumber(),
+                            result.text(),
+                            result.score()
+                    );
+                })
+                .toList();
+    }
+
 }
