@@ -25,8 +25,8 @@ public class RagPromptBuilder {
 
                 1. Do not use external knowledge or invent facts.
 
-                2. If the context does not contain sufficient
-                   information, respond exactly with:
+                2. If the context contains no sufficient information
+                   to provide even a partial answer, respond exactly with:
                 """);
         prompt.append(INSUFFICIENT_CONTEXT);
 
@@ -51,6 +51,18 @@ public class RagPromptBuilder {
 
                 9. Use separate citation markers such as
                    [1][2], not combined markers such as [1,2].
+                   
+                10. You may combine information from multiple provided
+                    sources to answer the question.
+                
+                11. You may draw reasonable conclusions supported by
+                    the provided context. Clearly distinguish inferred
+                    conclusions from explicitly stated facts and cite
+                    the supporting sources.
+                
+                12. If the context only partially answers the question,
+                    provide the supported information and explain what
+                    information is missing.
 
                 BEGIN DOCUMENT CONTEXT
                 """);

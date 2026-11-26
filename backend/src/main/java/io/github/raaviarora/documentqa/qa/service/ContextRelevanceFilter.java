@@ -1,6 +1,8 @@
 package io.github.raaviarora.documentqa.qa.service;
 
 import io.github.raaviarora.documentqa.retrieval.dto.SearchResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -9,6 +11,7 @@ import java.util.List;
 @Component
 public class ContextRelevanceFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(ContextRelevanceFilter.class);
     private final float minSimilarityScore;
 
     public ContextRelevanceFilter(
@@ -22,7 +25,20 @@ public class ContextRelevanceFilter {
 
     public List<SearchResult> filter (List<SearchResult> results) {
         return results.stream()
-                .filter(result -> result.score() >= minSimilarityScore)
+                .filter(result -> {
+
+                    boolean accepted = result.score() >= minSimilarityScore;
+
+                    log.debug("Chunk: {}, page: {}, score: {}, threshold: {}, accepted: {}",
+                            result.chunkIndex(),
+                            result.pageNumber(),
+                            result.score(),
+                            minSimilarityScore,
+                            accepted
+                    );
+
+                    return accepted;
+                })
                 .toList();
     }
 }

@@ -55,6 +55,14 @@ public class QuestionAnswerService {
 
         SearchResponse searchResponse = retrievalService.search(searchRequest);
 
+        searchResponse.results().forEach(result ->
+                log.debug("Retrieved chunk: {}, page: {}, score: {}",
+                        result.chunkIndex(),
+                        result.pageNumber(),
+                        result.score()
+                        )
+                );
+
         // Step 3: Filter irrelevant chunks
         List<SearchResult> relevantResults = contextRelevanceFilter.filter(searchResponse.results());
 
@@ -78,6 +86,9 @@ public class QuestionAnswerService {
 
         // Step 8: Check model's insufficient-context response
         if(RagPromptBuilder.INSUFFICIENT_CONTEXT.equals(answer == null ? null : answer.trim())) {
+            log.info("Model reported insufficient context for document: {}",
+                    request.documentId());
+
             return insufficientContextResponse(request);
         }
 
