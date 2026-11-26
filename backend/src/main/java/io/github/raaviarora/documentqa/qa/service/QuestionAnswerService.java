@@ -35,7 +35,7 @@ public class QuestionAnswerService {
             AnswerGenerationService answerGenerationService,
             ContextRelevanceFilter contextRelevanceFilter,
             CitationValidator citationValidator,
-            @Value("${app.rag.default-top-k:5") int defaultTopK
+            @Value("${app.rag.default-top-k:5}") int defaultTopK
     ) {
         this.retrievalService = retrievalService;
         this.promptBuilder = promptBuilder;
@@ -70,28 +70,28 @@ public class QuestionAnswerService {
         // Step 5: Create source references
         List<SourceReference> sources = createSourceReferences(relevantResults);
 
-        // Step 5: Build RAG prompt
+        // Step 6: Build RAG prompt
         String prompt = promptBuilder.buildPrompt(request.question(), sources);
 
-        // Step 6: Generate answer using Gemini
+        // Step 7: Generate answer using Gemini
         String answer = answerGenerationService.generateAnswer(prompt);
 
-        // Step 9: Check model's insufficient-context response
+        // Step 8: Check model's insufficient-context response
         if(RagPromptBuilder.INSUFFICIENT_CONTEXT.equals(answer == null ? null : answer.trim())) {
             return insufficientContextResponse(request);
         }
 
-        // Step 10: Validate citations
+        // Step 9: Validate citations
         if(!citationValidator.isValid(answer, sources)){
             log.warn("Citation validation failed for document: {}", request.documentId());
 
             return insufficientContextResponse(request);
         }
 
-        // Step : Keep only cited sources
+        // Step 10: Keep only cited sources
         List<SourceReference> citedSources = citationValidator.getCitedSources(answer, sources);
 
-        // Step 7: Return answer and supporting sources
+        // Step 11: Return answer and supporting sources
         return new AnswerResponse(
                 request.documentId(),
                 request.question(),

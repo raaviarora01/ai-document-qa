@@ -3,6 +3,7 @@ package io.github.raaviarora.documentqa.qa.service;
 import com.google.genai.gaos.models.decisions.Answer;
 import io.github.raaviarora.documentqa.qa.dto.AnswerResponse;
 import io.github.raaviarora.documentqa.qa.dto.AskQuestionRequest;
+import io.github.raaviarora.documentqa.qa.dto.SourceReference;
 import io.github.raaviarora.documentqa.qa.prompt.RagPromptBuilder;
 import io.github.raaviarora.documentqa.retrieval.dto.SearchRequest;
 import io.github.raaviarora.documentqa.retrieval.dto.SearchResponse;
@@ -216,5 +217,89 @@ public class QuestionAnswerServiceTest {
         assertEquals(RagPromptBuilder.INSUFFICIENT_CONTEXT, response.answer());
         assertEquals(0, response.sourceCount());
         assertTrue(response.sources().isEmpty());
+    }
+
+    @Test
+    void shouldReturnOnlySourcesCitedInAnswer(){
+        UUID documentId = UUID.randomUUID();
+        String question = "What is JWT?";
+
+        AskQuestionRequest request = new AskQuestionRequest(documentId, question, 3);
+
+        List<SearchResult> results = List.of(
+                new SearchResult(4, 1, "JWT is a signed token.", 0.84f),
+                new SearchResult(8, 2, "JWT contains claims.", 0.91f),
+                new SearchResult(10, 3, "JWT has three sections.", 0.78f)
+        );
+
+        when(retrievalService.search(any(SearchRequest.class)))
+                .thenReturn(new SearchResponse(documentId, question, results.size(), results));
+
+        when(generationService.generateAnswer(anyString()))
+                .thenReturn("JWT contains claims [2].");
+
+        AnswerResponse response = questionAnswerService.askQuestion(request);
+
+        assertEquals(1, response.sourceCount());
+        assertEquals(1, response.sources().size());
+        assertEquals("JWT contains claims [2].", response.answer());
+
+        SourceReference reference = response.sources().get(0);
+        assertEquals(2, reference.pageNumber());
+        assertEquals(2, reference.citationNumber());
+        assertEquals(8, reference.chunkIndex());
+        assertEquals("JWT contains claims.", reference.text());
+        assertEquals(0.91f, reference.score());
+    }
+
+    @Test
+    void shouldHandleModelInsufficientContextResponse(){
+        UUID documentId = UUID.randomUUID();
+        String question = "What was JWT introduced?";
+
+        AskQuestionRequest request = new AskQuestionRequest(documentId, question, 3);
+
+        List<SearchResult> results = List.of(
+                new SearchResult(0, 1, "JWT is a signed token.", 0.84f)
+        );
+
+        when(retrievalService.search(any(SearchRequest.class)))
+                .thenReturn(new SearchResponse(documentId, question, results.size(), results));
+
+        when(generationService.generateAnswer(anyString()))
+                .thenReturn(RagPromptBuilder.INSUFFICIENT_CONTEXT);
+
+        AnswerResponse response = questionAnswerService.askQuestion(request);
+
+        assertEquals(RagPromptBuilder.INSUFFICIENT_CONTEXT, response.answer());
+        assertEquals(0, response.sourceCount());
+        assertTrue(response.sources().isEmpty());
+
+        verify(generationService).generateAnswer(anyString());
+    }
+
+    @Test
+    void shouldRejectGeneratedAnswerWithoutCitations(){
+        UUID documentId = UUID.randomUUID();
+        String question = "What is JWT?";
+
+        AskQuestionRequest request = new AskQuestionRequest(documentId, question, 3);
+
+        List<SearchResult> results = List.of(
+                new SearchResult(0, 1, "JWT is a signed token.", 0.84f)
+        );
+
+        when(retrievalService.search(any(SearchRequest.class)))
+                .thenReturn(new SearchResponse(documentId, question, results.size(), results));
+
+        when(generationService.generateAnswer(anyString()))
+                .thenReturn("JWT is a signed token.");
+
+        AnswerResponse response = questionAnswerService.askQuestion(request);
+
+        assertEquals(RagPromptBuilder.INSUFFICIENT_CONTEXT, response.answer());
+        assertEquals(0, response.sourceCount());
+        assertTrue(response.sources().isEmpty());
+        verify(generationService).generateAnswer(anyString());
     }
 }
