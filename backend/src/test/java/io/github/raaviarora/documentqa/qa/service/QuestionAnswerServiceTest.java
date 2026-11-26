@@ -63,7 +63,7 @@ public class QuestionAnswerServiceTest {
                         4,
                         2,
                         "Microservices is an architectural approach.",
-                        0.19f
+                        0.89f
                 ))
         );
 
@@ -84,7 +84,7 @@ public class QuestionAnswerServiceTest {
         verify(generationService, times(1))
                 .generateAnswer(argThat(prompt ->
                         prompt.contains("Microservices is an architectural approach.")
-                        && prompt.contains("Page 2")
+                        && prompt.contains("Page: 2")
                         && prompt.contains("[1]")
                         ));
     }
@@ -120,7 +120,7 @@ public class QuestionAnswerServiceTest {
     }
 
     @Test
-    void shoulduSEExplicitTopKInsteadOfDefault() {
+    void shouldUseExplicitTopKInsteadOfDefault() {
         UUID documentId = UUID.randomUUID();
 
         AskQuestionRequest request = new AskQuestionRequest(
@@ -142,5 +142,79 @@ public class QuestionAnswerServiceTest {
         verify(retrievalService).search(argThat(searchRequest ->
                 searchRequest.topK() == 3
                 ));
+    }
+
+    @Test
+    void shouldNotCallGeminiWhenAllChunksAreIrrelevant(){
+        UUID docummentId = UUID.randomUUID();
+        String question = "What is the capital of Japan?";
+
+        AskQuestionRequest request = new AskQuestionRequest(docummentId, question, 3);
+
+        List<SearchResult> results = List.of(
+                new SearchResult(0,1,"Spring Security",0.35f),
+                new SearchResult(1,2,"JWT authentication", 0.28f)
+        );
+
+        when(retrievalService.search(any(SearchRequest.class)))
+                .thenReturn(new SearchResponse(docummentId, question, results.size(), results));
+
+        AnswerResponse response = questionAnswerService.askQuestion(request);
+
+        assertEquals(0, response.sourceCount());
+        assertTrue(response.sources().isEmpty());
+        assertEquals(RagPromptBuilder.INSUFFICIENT_CONTEXT, response.answer());
+
+        verifyNoInteractions(generationService);
+    }
+
+    @Test
+    void shouldIncludeOnlyRelevantChunksInPrompt(){
+        UUID docummentId = UUID.randomUUID();
+        String question = "What is JWT?";
+
+        AskQuestionRequest request = new AskQuestionRequest(docummentId, question, 3);
+
+        List<SearchResult> results = List.of(
+                new SearchResult(0,1,"JWT is a signed token.",0.91f),
+                new SearchResult(1,2,"Unrelated database configuration", 0.28f)
+        );
+
+        when(retrievalService.search(any(SearchRequest.class)))
+                .thenReturn(new SearchResponse(docummentId, question, results.size(), results));
+
+        when(generationService.generateAnswer(anyString()))
+                .thenReturn("JWT is a signed token [1].");
+
+        AnswerResponse response = questionAnswerService.askQuestion(request);
+
+        verify(generationService).generateAnswer(argThat(prompt ->
+                prompt.contains("JWT is a signed token.")
+                && !prompt.contains("Unrelated database configuration")
+        ));
+    }
+
+    @Test
+    void shouldRejectAnswerWithInvalidCitations(){
+        UUID docummentId = UUID.randomUUID();
+        String question = "What is JWT?";
+
+        AskQuestionRequest request = new AskQuestionRequest(docummentId, question, 3);
+
+        List<SearchResult> results = List.of(
+                new SearchResult(0,1,"JWT is a signed token.",0.91f)
+        );
+
+        when(retrievalService.search(any(SearchRequest.class)))
+                .thenReturn(new SearchResponse(docummentId, question, results.size(), results));
+
+        when(generationService.generateAnswer(anyString()))
+                .thenReturn("JWT is a signed token [9].");
+
+        AnswerResponse response = questionAnswerService.askQuestion(request);
+
+        assertEquals(RagPromptBuilder.INSUFFICIENT_CONTEXT, response.answer());
+        assertEquals(0, response.sourceCount());
+        assertTrue(response.sources().isEmpty());
     }
 }
