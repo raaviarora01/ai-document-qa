@@ -8,6 +8,23 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage
     restart: unless-stopped
+  postgres:
+    image: postgres:18
+    container_name: document-qa-postgres
+    environment:
+      POSTGRES_DB: document_qa
+      POSTGRES_USER: documentqa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U documentqa -d document_qa" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   qdrant_data:
+  postgres_data:
