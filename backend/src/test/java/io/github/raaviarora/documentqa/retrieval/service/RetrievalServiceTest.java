@@ -37,11 +37,21 @@ public class RetrievalServiceTest {
         retrievalService = new RetrievalService(embeddingService, vectorStore, documentAccessService);
     }
 
+    /** Utility Methods **/
+    private SearchRequest createSearchRequest(UUID documentId) {
+
+        return new SearchRequest(
+                documentId,
+                "What is JWT?",
+                5
+        );
+    }
+
     @Test
     void shouldNotGenerateEmbeddingWhenDocumentDoesNotExist(){
         UUID documentId = UUID.randomUUID();
 
-        SearchRequest request = new SearchRequest(documentId, "What is JWT?", 5);
+        SearchRequest request = createSearchRequest(documentId);
 
         when(documentAccessService.requireReadyDocument(documentId))
                 .thenThrow(new DocumentNotFoundException(documentId));
@@ -56,7 +66,7 @@ public class RetrievalServiceTest {
     void shouldNotGenerateEmbeddingWhenDocumentIsNotReady(){
         UUID documentId = UUID.randomUUID();
 
-        SearchRequest request = new SearchRequest(documentId, "What is JWT?", 5);
+        SearchRequest request = createSearchRequest(documentId);
 
         when(documentAccessService.requireReadyDocument(documentId))
                 .thenThrow(new DocumentNotReadyException(documentId, DocumentStatus.PROCESSING));
@@ -74,7 +84,7 @@ public class RetrievalServiceTest {
         UUID documentId = UUID.randomUUID();
         String question = "What is JWT?";
 
-        SearchRequest request = new SearchRequest(documentId, question, 5);
+        SearchRequest request = createSearchRequest(documentId);
 
         Document document = new Document("test.pdf", "application/pdf", 1024L);
 
@@ -134,7 +144,7 @@ public class RetrievalServiceTest {
         UUID documentId = UUID.randomUUID();
         String question = "What is JWT?";
 
-        SearchRequest request = new SearchRequest(documentId, question, 5);
+        SearchRequest request = createSearchRequest(documentId);
 
         List<Float> embedding = List.of(0.2f, 0.2f,  0.3f);
 
@@ -166,7 +176,7 @@ public class RetrievalServiceTest {
         UUID documentId = UUID.randomUUID();
         String question = "What is JWT?";
 
-        SearchRequest request = new SearchRequest(documentId, question, 5);
+        SearchRequest request = createSearchRequest(documentId);
 
         RuntimeException expectedException = new RuntimeException("Embedding generation failed");
 

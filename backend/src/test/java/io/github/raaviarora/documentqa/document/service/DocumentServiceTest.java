@@ -69,16 +69,23 @@ public class DocumentServiceTest {
                 });
     }
 
+    /** Utility Methods **/
+    private MockMultipartFile createValidPdfFile() {
+
+        return new MockMultipartFile(
+                "file",
+                "test.pdf",
+                "application/pdf",
+                "%PDF-1.7 test content"
+                        .getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
     @Test
     void shouldPersistCompletedDocumentAfterSuccessfulUpload(){
 
         // Arrange
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "test.pdf",
-                "application/pdf",
-                "%PDF-1.7test content".getBytes(StandardCharsets.UTF_8)
-        );
+        MockMultipartFile file = createValidPdfFile();
 
         List<DocumentPage> pages = List.of(new DocumentPage(1, "JWT is a signed token"));
 
@@ -133,12 +140,7 @@ public class DocumentServiceTest {
     @Test
     void shouldPersistFailedStatusWhenNoChunksAreGenerated(){
         // Arrange
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "test.pdf",
-                "application/pdf",
-                "%PDF-1.7test content".getBytes(StandardCharsets.UTF_8)
-        );
+        MockMultipartFile file = createValidPdfFile();
 
         List<DocumentPage> pages = List.of(new DocumentPage(1, ""));
 
@@ -173,12 +175,7 @@ public class DocumentServiceTest {
     void shouldPersistPartialChunkCountWhenEmbeddingFails(){
 
         // Arrange
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "test.pdf",
-                "application/pdf",
-                "%PDF-1.7test content".getBytes(StandardCharsets.UTF_8)
-        );
+        MockMultipartFile file = createValidPdfFile();
 
         List<DocumentPage> pages = List.of(new DocumentPage(1, "Sample document content"));
 
@@ -251,12 +248,7 @@ public class DocumentServiceTest {
     void shouldProcessMultipleChunksSuccessfully(){
 
         // Arrange
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "test.pdf",
-                "application/pdf",
-                "%PDF-1.7test content".getBytes(StandardCharsets.UTF_8)
-        );
+        MockMultipartFile file = createValidPdfFile();
 
         List<DocumentPage> pages = List.of(
                 new DocumentPage(1, "First page content"),
@@ -431,12 +423,7 @@ public class DocumentServiceTest {
     @Test
     void shouldPersistFailedStatusWhenExtractionFails(){
         // Arrange
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "test.pdf",
-                "application/pdf",
-                "%PDF-1.7test content".getBytes(StandardCharsets.UTF_8)
-        );
+        MockMultipartFile file = createValidPdfFile();
 
         InvalidDocumentException expectedException = new InvalidDocumentException("Failed to extract test from PDF");
 
@@ -493,12 +480,7 @@ public class DocumentServiceTest {
     void shouldPersistPartialChunkCountWhenVectorStorageFails() {
 
         // Arrange
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "test.pdf",
-                "application/pdf",
-                "%PDF-1.7test content".getBytes(StandardCharsets.UTF_8)
-        );
+        MockMultipartFile file = createValidPdfFile();
 
         List<DocumentPage> pages = List.of(
                 new DocumentPage(1, "First page content"),
@@ -548,7 +530,7 @@ public class DocumentServiceTest {
         //  Verify embedding generation
         verify(embeddingService).embedDocument("First chunk");
         verify(embeddingService).embedDocument("Second chunk");
-        verify(embeddingService).embedDocument("Third chunk");
+        verify(embeddingService, never()).embedDocument("Third chunk");
 
         verifyNoMoreInteractions(embeddingService);
 
