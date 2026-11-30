@@ -21,6 +21,8 @@ import java.util.UUID;
 @Service
 public class DocumentService {
 
+    private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
+
     private final DocumentTextExtractor documentTextExtractor;
     private final EmbeddingService embeddingService;
     private final QdrantVectorStore qdrantVectorStore;
@@ -118,11 +120,29 @@ public class DocumentService {
 
     private void validateFile(MultipartFile file) {
         if(file == null || file.isEmpty()){
-            throw new IllegalArgumentException("File must not be empty");
+            throw new InvalidDocumentException("File must not be empty");
         }
 
         if(!"application/pdf".equalsIgnoreCase(file.getContentType())){
-            throw new IllegalArgumentException("Only pdf files are supported");
+            throw new InvalidDocumentException("Only pdf files are supported");
+        }
+
+        if(file.getSize() > MAX_FILE_SIZE){
+            throw new InvalidDocumentException("File size must not exceed 10 MB");
+        }
+
+        String fileName = file.getOriginalFilename();
+
+        if (fileName == null || fileName.isBlank()) {
+            throw new InvalidDocumentException(
+                    "File name must not be empty"
+            );
+        }
+
+        if (fileName.length() > 255) {
+            throw new InvalidDocumentException(
+                    "File name must not exceed 255 characters"
+            );
         }
     }
 }

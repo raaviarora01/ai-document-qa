@@ -32,7 +32,7 @@ public class Document {
     @Column(name = "stored_chunks", nullable = false)
     private int storedChunks;
 
-    @Column(name = "failure_reason", nullable = false)
+    @Column(name = "failure_reason", length=500)
     private String failureReason;
 
     @Column(name = "created_at", nullable = false)
