@@ -121,4 +121,21 @@ public class QdrantVectorStore {
             );
         }
     }
+
+    public void deleteByDocumentId(UUID documentId) {
+        Filter filter  = Filter.newBuilder()
+                .addMust(matchKeyword("documentId", documentId.toString()))
+                .build();
+
+        try {
+            client.deleteAsync(collectionName, filter).get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+
+            throw new IllegalStateException("Document vector deletion was interrupted", e);
+
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Failed to delete document vectors", e);
+        }
+    }
 }

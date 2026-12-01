@@ -1,5 +1,6 @@
 package io.github.raaviarora.documentqa.common.exception;
 
+import io.github.raaviarora.documentqa.document.exception.DocumentDeletionException;
 import io.github.raaviarora.documentqa.document.exception.DocumentNotFoundException;
 import io.github.raaviarora.documentqa.document.exception.DocumentNotReadyException;
 import io.github.raaviarora.documentqa.document.exception.InvalidDocumentException;
@@ -36,6 +37,24 @@ public class GlobalExceptionHandler {
         return buildProblem(
                 HttpStatus.CONFLICT,
                 "Document not ready",
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ProblemDetail handleIllegalArgument(IllegalArgumentException exception){
+        return buildProblem(
+                HttpStatus.BAD_REQUEST,
+                "Invalid request",
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(DocumentDeletionException.class)
+    public ProblemDetail handleDocumentDeletion(DocumentDeletionException exception){
+        return buildProblem(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Document deletion failed",
                 exception.getMessage()
         );
     }

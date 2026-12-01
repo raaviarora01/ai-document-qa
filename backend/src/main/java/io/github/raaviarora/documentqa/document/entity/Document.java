@@ -114,6 +114,18 @@ public class Document {
         this.failureReason = failureReason;
     }
 
+    public void markDeleting() {
+        if(status == DocumentStatus.DELETING){
+            return;
+        }
+
+        if(status != DocumentStatus.COMPLETED && status != DocumentStatus.FAILED){
+            throw new IllegalStateException("Document cannot be deleted in status: " + status);
+        }
+
+        this.status = DocumentStatus.DELETING;
+    }
+
     public void requireProcessing() {
         if(status != DocumentStatus.PROCESSING) {
             throw new IllegalStateException("Document is not being processed");
