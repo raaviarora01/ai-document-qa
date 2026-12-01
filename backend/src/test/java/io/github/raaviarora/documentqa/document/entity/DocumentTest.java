@@ -95,4 +95,69 @@ public class DocumentTest {
 
         assertEquals(DocumentStatus.UPLOADED, document.getStatus());
     }
+
+    @Test
+    void shouldMarkCompletedDocumentAsDeleting() {
+
+        document.markProcessing();
+        document.setChunkCount(1);
+        document.incrementStoredChunks();
+        document.markCompleted();
+
+        document.markDeleting();
+
+        assertEquals(
+                DocumentStatus.DELETING,
+                document.getStatus()
+        );
+    }
+
+    @Test
+    void shouldMarkFailedDocumentAsDeleting() {
+
+        document.markProcessing();
+        document.markFailed("Processing failed");
+
+        document.markDeleting();
+
+        assertEquals(
+                DocumentStatus.DELETING,
+                document.getStatus()
+        );
+    }
+
+    @Test
+    void shouldRejectDeletingUploadedDocument() {
+
+        assertThrows(
+                IllegalStateException.class,
+                document::markDeleting
+        );
+    }
+
+    @Test
+    void shouldRejectDeletingProcessingDocument() {
+
+        document.markProcessing();
+
+        assertThrows(
+                IllegalStateException.class,
+                document::markDeleting
+        );
+    }
+
+    @Test
+    void shouldAllowRepeatedMarkDeletingCalls() {
+
+        document.markProcessing();
+        document.markFailed("Processing failed");
+
+        document.markDeleting();
+        document.markDeleting();
+
+        assertEquals(
+                DocumentStatus.DELETING,
+                document.getStatus()
+        );
+    }
 }

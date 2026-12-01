@@ -101,4 +101,38 @@ public class DocumentAccessServiceTest {
         assertThrows(DocumentNotReadyException.class, () -> documentAccessService.requireReadyDocument(documentId));
     }
 
+    @Test
+    void shouldRejectDocumentWhenDeletionIsInProgress() {
+
+        UUID documentId = UUID.randomUUID();
+
+        Document document = new Document(
+                "test.pdf",
+                "application/pdf",
+                1024L
+        );
+
+        document.markProcessing();
+
+        document.setChunkCount(1);
+
+        document.incrementStoredChunks();
+
+        document.markCompleted();
+
+        document.markDeleting();
+
+        when(documentRepository.findById(documentId))
+                .thenReturn(Optional.of(document));
+
+        assertThrows(
+                DocumentNotReadyException.class,
+                () -> documentAccessService
+                        .requireReadyDocument(documentId)
+        );
+
+        verify(documentRepository)
+                .findById(documentId);
+    }
+
 }
